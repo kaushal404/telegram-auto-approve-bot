@@ -21,7 +21,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS approvals_chat ON approvals(chat_id)`
 ];
 const REPO = 'https://github.com/kaushal404/telegram-auto-approve-bot';
-const VIDEO = 'https://youtu.be/10kOrnQQ-7w';
+const VIDEO = 'https://youtu.be/B5THWxULHXw';
 // Read a single JSON secret. Do not include actual credentials in source files.
 async function derive(token,label) {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('auto-approval-v1.2:'+label+':'+token));
