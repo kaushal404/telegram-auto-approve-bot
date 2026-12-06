@@ -1,5 +1,20 @@
 // Telegram Auto Approval Bot — Dev Kaushal, MIT License.
-// Cloudflare Workers module. No npm dependencies or private credentials.
+// Cloudflare Workers module. No npm dependencies for basic setup.
+
+// ============================================================
+// STEP 1: EDIT ONLY THESE THREE LINES IN YOUR PRIVATE WORKER.
+// Never commit filled values to GitHub or share screenshots.
+// Recommended for production: leave token/URI blank here and
+// set BOT_TOKEN and MONGODB_URI as Cloudflare Secrets instead.
+// ============================================================
+const CONFIG = {
+  BOT_TOKEN: "",     // Paste your BotFather token between quotes
+  OWNER_ID: "",      // Your numeric Telegram user ID
+  MONGODB_URI: ""    // OPTIONAL: advanced bundled deployment only
+};
+// ================= END OF SETTINGS ==========================
+// Do not edit the code below.
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, welcome TEXT NOT NULL DEFAULT 'Welcome! Your join request is being processed.', updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS approvals (update_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, approved_at INTEGER NOT NULL)`,
@@ -13,7 +28,15 @@ async function derive(token,label) {
   return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
 }
 async function config(bindings) {
-  let c; try { c=JSON.parse(bindings.BOT_CONFIG); } catch { return null; }
+  let c;
+  if(bindings.BOT_CONFIG !== undefined) {
+    try { c=JSON.parse(bindings.BOT_CONFIG); } catch { return null; }
+  } else {
+    c={...CONFIG};
+    for(const key of ['BOT_TOKEN','OWNER_ID','MONGODB_URI']){
+      if(bindings[key] !== undefined)c[key]=bindings[key];
+    }
+  }
   if(!c||typeof c!=='object'||Array.isArray(c))return null;
   if(typeof c.BOT_TOKEN!=='string'||!/^\d+:[A-Za-z0-9_-]{20,}$/.test(c.BOT_TOKEN))return null;
   if(c.SETUP_SECRET===undefined)c.SETUP_SECRET=await derive(c.BOT_TOKEN,'setup');
@@ -80,7 +103,7 @@ async function callback(env,q){
 async function message(env,m){
   if(m.chat.type!=='private'||typeof m.text!=='string')return;
   const id=m.chat.id, raw=m.text.trim(), [command,...rest]=raw.split(/\s+/), cmd=command.split('@')[0].toLowerCase();
-  if(cmd==='/id')return send(env,id,`Your Telegram user ID: ${m.from.id}\nUse this as OWNER_ID in your private BOT_CONFIG JSON. Keep your bot token private.`);
+  if(cmd==='/id')return send(env,id,`Your Telegram user ID: ${m.from.id}\nSet OWNER_ID at the top of your private Worker, or in its configuration Secret. Keep your bot token private.`);
   if(cmd==='/delete_me'){if(!env.MONGODB_URI)return send(env,id,'Optional user storage is disabled.');try{await env.USER_STORE('delete',env,m.from.id);return send(env,id,'Your stored user record was deleted.');}catch{return send(env,id,'Unable to delete your record right now. Please contact the bot owner.');}}
   if(cmd==='/start'){const me=await tg(env,'getMe');let notice='';if(env.MONGODB_URI){try{await env.USER_STORE('save',env,m.from.id);notice='\n\nThis bot stores your Telegram ID and first/last start times. Use /delete_me to remove your record.';}catch{notice='\n\nOptional user storage is temporarily unavailable.';}}return send(env,id,`Welcome to ${env.BOT_NAME}!\n\n${env.START_MESSAGE}\nFree & open source • Dev Kaushal\nNo paid plan or compulsory channel joining.${notice}`,{reply_markup:menu(env,me,owner(env,m.from.id))});}
   if(cmd==='/help')return send(env,id,help);
@@ -128,15 +151,18 @@ async function join(env,u,updateId){
   await env.DB.prepare('INSERT OR IGNORE INTO approvals(update_id,chat_id,approved_at) VALUES(?,?,?)').bind(key,cid,Date.now()).run();
 }
 function equal(a,b){if(!a||!b||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
-const form=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bot setup</title><style>body{font:16px system-ui;max-width:480px;margin:60px auto;padding:20px}input,button{padding:12px;margin:8px 0;width:100%;box-sizing:border-box}</style><h1>Auto Approval Bot setup</h1><p>Enter your SETUP_SECRET to initialize the database and register the Telegram webhook. Never enter your bot token here.</p><form method="post" action="/setup"><label>Setup secret<input name="secret" type="password" required autocomplete="off"></label><button>Connect webhook</button></form></html>`;
+const form=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect your bot</title><style>body{font:16px system-ui;max-width:480px;margin:40px auto;padding:20px}input:not([type=checkbox]),button{padding:12px;margin:8px 0;width:100%;box-sizing:border-box}button{background:#1767ca;color:white;border:0;border-radius:8px}</style><h1>Connect your Telegram bot</h1><p>Use your own private Worker address. Paste your bot token here to derive the setup password locally in your browser. The raw token is never submitted by this form.</p><form method="post" action="/setup" id="connect"><label>BotFather token / existing setup password<input id="credential" type="password" required autocomplete="off"></label><label><input id="legacy" type="checkbox"> I already have a separate setup password</label><input type="hidden" name="secret" id="secret"><button type="submit">Connect webhook</button><p id="status" role="status"></p></form><script>
+const f=document.getElementById('connect');
+f.addEventListener('submit',async(e)=>{e.preventDefault();const input=document.getElementById('credential');const status=document.getElementById('status');const value=input.value.trim();try{let secret=value;if(!document.getElementById('legacy').checked){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('auto-approval-v1.2:setup:'+value));secret=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}document.getElementById('secret').value=secret;input.value='';HTMLFormElement.prototype.submit.call(f)}catch{status.textContent='Unable to generate password. Use a modern browser over HTTPS.'}});
+</script></html>`;
 export default {async fetch(request,bindings){
   const path=new URL(request.url).pathname;
   if(path==='/'&&request.method==='GET')return txt('Telegram Auto Approval Bot • Worker reachable');
-  if(path==='/setup'&&request.method==='GET')return new Response(form,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",'referrer-policy':'no-referrer'}});
+  if(path==='/setup'&&request.method==='GET')return new Response(form,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",'referrer-policy':'no-referrer'}});
   if(path!=='/setup'&&path!=='/webhook')return txt('Not found',404);
   const env=await config(bindings);
-  if(!env)return txt('Missing or invalid BOT_CONFIG secret',503);
-  if(env.MONGODB_URI&&!env.USER_STORE)return txt('MongoDB requires the optional bundled worker-mongo.js entry. Leave MONGODB_URI empty for browser-only setup.',503);
+  if(!env)return txt('Missing or invalid configuration: check BOT_TOKEN and OWNER_ID.',503);
+  if(env.MONGODB_URI&&!env.USER_STORE)return txt('MongoDB requires the optional bundled advanced Worker. Clear MONGODB_URI for the basic single-file setup.',503);
   if(path==='/setup'&&request.method==='POST'){
     if(!env.BOT_TOKEN||!env.DB||!env.SETUP_SECRET||!env.WEBHOOK_SECRET)return txt('Missing required configuration',503);
     if(!/^[A-Za-z0-9_-]{32,256}$/.test(env.WEBHOOK_SECRET)||env.SETUP_SECRET.length<32||env.SETUP_SECRET===env.WEBHOOK_SECRET)return txt('Use two distinct strong secrets (32+ characters).',503);

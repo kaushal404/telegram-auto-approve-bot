@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import worker from './worker.js';
+import worker from '../worker.js';
 test('setup, owner permissions, approval, duplicate, welcome and pause',async()=>{
   const sql=new DatabaseSync(':memory:');
   const DB={prepare(query){const s=sql.prepare(query);return {bind(...p){return {run:async()=>s.run(...p),first:async()=>s.get(...p)||null,all:async()=>({results:s.all(...p)})}},run:async()=>s.run(),first:async()=>s.get()||null,all:async()=>({results:s.all()})}}};
@@ -49,4 +49,15 @@ test('minimal configuration derives secrets and rejects unbundled MongoDB',async
   assert.equal((await worker.fetch(request(await hash('webhook')),{BOT_CONFIG:body,DB:{}})).status,200);
   const mongo=JSON.stringify({BOT_TOKEN:token,OWNER_ID:'42',MONGODB_URI:'mongodb+srv://example.invalid'});
   assert.equal((await worker.fetch(request(await hash('webhook')),{BOT_CONFIG:mongo,DB:{}})).status,503);
+});
+
+test('single-file config accepts separate secret bindings', async()=> {
+  const token='123456:mock_token_abcdefghijklmnopqrstuvwxyz';
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('auto-approval-v1.2:webhook:'+token));
+  const secret=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  const env={BOT_TOKEN:token,OWNER_ID:'42',DB:{}};
+  const req=new Request('https://example.workers.dev/webhook',{method:'POST',body:'{}',headers:{'X-Telegram-Bot-Api-Secret-Token':secret}});
+  assert.equal((await worker.fetch(req,env)).status,200);
+  const form=await worker.fetch(new Request('https://example.workers.dev/setup'),env);
+  assert.match(await form.text(),/crypto.subtle.digest/);
 });
