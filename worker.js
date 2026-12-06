@@ -8,16 +8,23 @@ const SCHEMA = [
 const REPO = 'https://github.com/kaushal404/telegram-auto-approve-bot';
 const VIDEO = 'https://youtu.be/acbHmJb6RM4';
 // Read a single JSON secret. Do not include actual credentials in source files.
-function config(bindings) {
+async function derive(token,label) {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('auto-approval-v1.2:'+label+':'+token));
+  return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function config(bindings) {
   let c; try { c=JSON.parse(bindings.BOT_CONFIG); } catch { return null; }
   if(!c||typeof c!=='object'||Array.isArray(c))return null;
   if(typeof c.BOT_TOKEN!=='string'||!/^\d+:[A-Za-z0-9_-]{20,}$/.test(c.BOT_TOKEN))return null;
+  if(c.SETUP_SECRET===undefined)c.SETUP_SECRET=await derive(c.BOT_TOKEN,'setup');
+  if(c.WEBHOOK_SECRET===undefined)c.WEBHOOK_SECRET=await derive(c.BOT_TOKEN,'webhook');
+  if(c.MONGODB_URI!==undefined&&(typeof c.MONGODB_URI!=='string'||(c.MONGODB_URI!==''&&!/^mongodb(?:\+srv)?:\/\//.test(c.MONGODB_URI))))return null;
   if(typeof c.SETUP_SECRET!=='string'||c.SETUP_SECRET.length<32||c.SETUP_SECRET.length>256||c.SETUP_SECRET.startsWith('REPLACE_'))return null;
   if(typeof c.WEBHOOK_SECRET!=='string'||!/^[A-Za-z0-9_-]{32,256}$/.test(c.WEBHOOK_SECRET)||c.WEBHOOK_SECRET.startsWith('REPLACE_')||c.SETUP_SECRET===c.WEBHOOK_SECRET)return null;
   if(typeof c.OWNER_ID!=='string'||(c.OWNER_ID!==''&&(!/^[1-9]\d{0,14}$/.test(c.OWNER_ID)||!Number.isSafeInteger(Number(c.OWNER_ID)))))return null;
   const str=(v,max,def)=>typeof v==='string'&&v.length<=max?v:def;
   const url=(v,def)=>{try {const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:def;}catch{return def;}};
-  return {DB:bindings.DB,BOT_TOKEN:c.BOT_TOKEN,OWNER_ID:c.OWNER_ID,SETUP_SECRET:c.SETUP_SECRET,WEBHOOK_SECRET:c.WEBHOOK_SECRET,
+  return {DB:bindings.DB,MONGODB_URI:c.MONGODB_URI||'',USER_STORE:bindings.USER_STORE,BOT_TOKEN:c.BOT_TOKEN,OWNER_ID:c.OWNER_ID,SETUP_SECRET:c.SETUP_SECRET,WEBHOOK_SECRET:c.WEBHOOK_SECRET,
     BOT_NAME:str(c.BOT_NAME,80,'Auto Approval Bot')||'Auto Approval Bot',
     START_MESSAGE:str(c.START_MESSAGE,2000,'Automatically approve join requests and welcome new members.'),
     DEFAULT_WELCOME_MESSAGE:str(c.DEFAULT_WELCOME_MESSAGE,1000,'Welcome! Your join request is being processed.'),
@@ -74,7 +81,8 @@ async function message(env,m){
   if(m.chat.type!=='private'||typeof m.text!=='string')return;
   const id=m.chat.id, raw=m.text.trim(), [command,...rest]=raw.split(/\s+/), cmd=command.split('@')[0].toLowerCase();
   if(cmd==='/id')return send(env,id,`Your Telegram user ID: ${m.from.id}\nUse this as OWNER_ID in your private BOT_CONFIG JSON. Keep your bot token private.`);
-  if(cmd==='/start'){const me=await tg(env,'getMe');return send(env,id,`Welcome to ${env.BOT_NAME}!\n\n${env.START_MESSAGE}\nFree & open source • Dev Kaushal\nNo paid plan or compulsory channel joining.`,{reply_markup:menu(env,me,owner(env,m.from.id))});}
+  if(cmd==='/delete_me'){if(!env.MONGODB_URI)return send(env,id,'Optional user storage is disabled.');try{await env.USER_STORE('delete',env,m.from.id);return send(env,id,'Your stored user record was deleted.');}catch{return send(env,id,'Unable to delete your record right now. Please contact the bot owner.');}}
+  if(cmd==='/start'){const me=await tg(env,'getMe');let notice='';if(env.MONGODB_URI){try{await env.USER_STORE('save',env,m.from.id);notice='\n\nThis bot stores your Telegram ID and first/last start times. Use /delete_me to remove your record.';}catch{notice='\n\nOptional user storage is temporarily unavailable.';}}return send(env,id,`Welcome to ${env.BOT_NAME}!\n\n${env.START_MESSAGE}\nFree & open source • Dev Kaushal\nNo paid plan or compulsory channel joining.${notice}`,{reply_markup:menu(env,me,owner(env,m.from.id))});}
   if(cmd==='/help')return send(env,id,help);
   if(!owner(env,m.from.id))return send(env,id,'This bot is managed by its owner. Use /help for instructions.');
   if(cmd==='/chats'||cmd==='/settings')return settings(env,id);
@@ -126,18 +134,20 @@ export default {async fetch(request,bindings){
   if(path==='/'&&request.method==='GET')return txt('Telegram Auto Approval Bot • Worker reachable');
   if(path==='/setup'&&request.method==='GET')return new Response(form,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",'referrer-policy':'no-referrer'}});
   if(path!=='/setup'&&path!=='/webhook')return txt('Not found',404);
-  const env=config(bindings);
+  const env=await config(bindings);
   if(!env)return txt('Missing or invalid BOT_CONFIG secret',503);
+  if(env.MONGODB_URI&&!env.USER_STORE)return txt('MongoDB requires the optional bundled worker-mongo.js entry. Leave MONGODB_URI empty for browser-only setup.',503);
   if(path==='/setup'&&request.method==='POST'){
     if(!env.BOT_TOKEN||!env.DB||!env.SETUP_SECRET||!env.WEBHOOK_SECRET)return txt('Missing required configuration',503);
     if(!/^[A-Za-z0-9_-]{32,256}$/.test(env.WEBHOOK_SECRET)||env.SETUP_SECRET.length<32||env.SETUP_SECRET===env.WEBHOOK_SECRET)return txt('Use two distinct strong secrets (32+ characters).',503);
     try{
       const data=await request.formData(); if(!equal(String(data.get('secret')||''),env.SETUP_SECRET))return txt('Forbidden',403);
       // Set up tables without destructively changing existing settings.
+      if(env.MONGODB_URI)await env.USER_STORE('ping',env);
       for(const sql of SCHEMA)await env.DB.prepare(sql).run();
       await tg(env,'setWebhook',{url:new URL('/webhook',request.url).href,secret_token:env.WEBHOOK_SECRET,allowed_updates:['message','callback_query','chat_join_request','my_chat_member'],max_connections:1});
       return txt('Webhook connected! Open your bot and send /id, then configure OWNER_ID if needed.');
-    }catch{return txt('Setup failed. Check token, database binding and Worker URL.',500);}
+    }catch{return txt('Setup failed. Check token, D1 binding, Worker URL and optional MongoDB connection.',500);}
   }
   if(path!=='/webhook'||request.method!=='POST')return txt('Not found',404);
   if(!equal(request.headers.get('X-Telegram-Bot-Api-Secret-Token'),env.WEBHOOK_SECRET))return txt('Forbidden',403);
