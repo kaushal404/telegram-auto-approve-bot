@@ -26,5 +26,5 @@ async function userStore(action, env, userId) {
   } finally { await client.close(); }
 }
 export default {fetch(request, env) {
-  return worker.fetch(request, {DB:env.DB, BOT_CONFIG:env.BOT_CONFIG, USER_STORE:userStore});
+  return worker.fetch(request, {DB:env.DB, BOT_CONFIG:env.BOT_CONFIG, BOT_TOKEN:env.BOT_TOKEN, OWNER_ID:env.OWNER_ID, MONGODB_URI:env.MONGODB_URI, USER_STORE:userStore});
 }};

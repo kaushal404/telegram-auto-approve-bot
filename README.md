@@ -1,86 +1,70 @@
 # Telegram Auto Approval Bot
 
-Free and open source by **Dev Kaushal**. Automatically approve Telegram join requests, send welcome messages and manage multiple channels/groups using Cloudflare Workers and D1.
+**Free & Open Source — Dev Kaushal**
 
-**No coding, no CMD, no GitHub account, no paid server needed for the basic setup (within free limits).**
+Automatically approve Telegram join requests, welcome members and manage multiple channels. Free Cloudflare hosting within usage limits. No terminal, GitHub account or local files needed for the basic setup.
 
-[⬇ Download ZIP](https://github.com/kaushal404/telegram-auto-approve-bot/archive/refs/heads/main.zip) · [YouTube — previous video](https://youtu.be/acbHmJb6RM4) · [Website](https://autoforwarder.in/)
+[Copy worker.js](https://github.com/kaushal404/telegram-auto-approve-bot/blob/main/worker.js) · [Download ZIP (optional)](https://github.com/kaushal404/telegram-auto-approve-bot/archive/refs/heads/main.zip) · [YouTube (previous video)](https://youtu.be/acbHmJb6RM4)
 
-## START HERE — only two files to use
+## Mobile setup — only ONE code file
 
-Extract the downloaded ZIP first.
+1. Open [worker.js](worker.js) and use GitHub's Copy raw file button (or open Raw and Select All → Copy).
+2. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) in your phone browser. Enable Desktop site if needed.
+3. Compute → Workers & Pages → Create application → Start with Hello World → Deploy.
+4. Open Edit code, select all existing code and paste the copied worker.js.
+5. At the top, fill only the three lines shown below in **your own private Worker editor**. Never edit or publish the filled file on GitHub.
 
-| File | What to do |
-|---|---|
-| **01-OPEN-SETUP.html** | Double-click to open in Chrome/Edge. Fill your own details in the form. Do not edit its source. |
-| **worker.js** | Open in Notepad, copy all code, paste into Cloudflare Worker → Edit code. Do not modify it. |
-| README.md | Read these instructions. Do not upload to Cloudflare. |
-| LICENSE | Open-source license. Keep unchanged. |
-| advanced/ | Optional MongoDB and developer tools. Ignore for basic setup. |
-| .gitignore | Protects private local configuration in Git. Keep unchanged. |
+```js
+const CONFIG = {
+  BOT_TOKEN: "",     // BotFather token
+  OWNER_ID: "",      // Telegram numeric user ID
+  MONGODB_URI: ""    // Leave blank for basic setup
+};
+```
 
-> **Which file to upload?** Only the contents of `worker.js` go into the Cloudflare Worker code editor. Do not upload the ZIP, HTML, README, or the advanced folder. Do not select “Upload your static files.” Your private configuration goes into a Secret, not a code file.
+Get your token from [BotFather](https://t.me/BotFather) using /newbot. Choose a bot name and a unique username ending in bot. OWNER_ID can temporarily be empty; /id works after webhook connection. Do not edit anything below the settings section. Deploy.
 
-## हिंदी में Step-by-Step Setup
+**Security:** putting a token in private Worker source is convenient but less secure than Cloudflare Secrets: anyone with code access or old deployment access may see it. Recommended production option: leave token and URI blank in code and add individual Secrets named BOT_TOKEN and (only if needed) MONGODB_URI in Worker Settings → Variables and Secrets. OWNER_ID can also be set as a variable or Secret. Existing BOT_CONFIG JSON Secret takes precedence; remove or update it if migrating. Never show credentials in recordings. If exposed, revoke the token in BotFather, update it, and reconnect the webhook.
 
-### Step 1 — BotFather
-Open [BotFather](https://t.me/BotFather), send `/newbot`, enter a name and a unique username ending in `bot`. Copy the token privately. Recording रोक दें जब token दिखे।
+## Required: add the free D1 database
 
-### Step 2 — Cloudflare Worker
-1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) and sign in on the Free plan.
-2. Compute → Workers & Pages → Create application → **Start with Hello World!**
-3. Name: `telegram-auto-approve-bot` → Deploy.
-4. Open **Edit code**.
-5. अपने extracted folder में `worker.js` को Notepad में खोलें। Ctrl+A, Ctrl+C करें।
-6. Worker editor में पुराना code Ctrl+A से select करके Ctrl+V करें। Deploy दबाएं।
-7. Copy your production `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev` URL (not a preview URL).
-
-### Step 3 — D1 database (required)
 1. Storage & databases → D1 SQL Database → Create database.
-2. Name: `telegram-auto-approve-db`.
-3. Return to your Worker → Bindings (or Settings → Bindings) → Add binding → D1 database.
-4. Binding name: **DB** (uppercase). Select the database and save/deploy.
+2. Name: telegram-auto-approve-db.
+3. Worker → Bindings → Add binding → D1 database.
+4. Binding name: **DB**. Select your database, save/deploy.
 
-No SQL commands required; setup creates the tables automatically.
+No SQL commands are needed. The setup page creates tables automatically.
 
-### Step 4 — Fill only your details
-Double-click **01-OPEN-SETUP.html** in your extracted folder. Enter:
-- Bot Token: required, from BotFather.
-- Owner ID: your Telegram numeric ID. Leave empty temporarily if unknown.
-- MongoDB URL: **leave blank for the basic tutorial**. Optional advanced deployment only.
+## Connect your bot (no second file)
 
-Click **Generate private configuration** → **Copy BOT_CONFIG**.
+1. Open your **production** Worker URL with /setup at the end, e.g. https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/setup.
+2. Enter your BotFather token on your own Worker page, then click Connect webhook. The form derives a setup password in your browser and submits only that derived value, not the token. Existing users with an explicit SETUP_SECRET can select the existing-password checkbox instead.
+3. Open your bot in Telegram and send /id if you don't know your numeric ID. Set OWNER_ID in your Worker configuration and deploy again.
+4. Send /start. Source code and YouTube buttons are visible to every user. Settings and Statistics are owner-only.
 
-In Cloudflare Worker → Settings → Variables and Secrets → Add:
-- Type: **Secret**
-- Name: **BOT_CONFIG**
-- Value: paste the complete generated JSON.
-- Save/deploy.
+If the bot token or webhook secret changes, reconnect /setup. Only one webhook can be active per bot; stop any other instance first.
 
-No source-code editing or manual secret generation needed. The local form makes no network requests and does not persist your credentials. Generated values are private; pause recording before entering or displaying them.
+## Enable automatic approval
 
-### Step 5 — Connect your bot
-1. Open the production Worker URL with `/setup` appended.
-2. In the local setup form, click **Copy setup password**.
-3. Paste that password into the Worker setup page → **Connect webhook**.
-4. Open your Telegram bot and send `/id` if you didn't fill Owner ID.
-5. If needed, return to the local form, fill Owner ID, regenerate/copy BOT_CONFIG and replace the existing Cloudflare Secret. Save/deploy.
-6. Send `/start`. Source code and YouTube buttons appear for everyone; Settings and Statistics are owner-only.
+Add your bot as an administrator to a channel/group you manage. Both you and the bot need Invite Users permission (the creator has full rights).
 
-### Step 6 — Auto Approval ON and live test
-1. Add the bot to a channel/group you administer. Give it **Invite Users** admin permission. You must also have this permission or own the chat.
-2. Send `/chats` in the private bot chat. Copy your actual chat ID. If the chat is missing, use `/add @yourchannel` for a public channel, or `/add CHAT_ID`. For a private chat, remove and re-add the bot after Owner ID is set.
-3. Send these commands using your real chat ID (the number below is only an example):
+Send /chats privately to your bot and copy your actual chat ID. If a public chat is missing, use /add @yourchannel; for private chats, re-add the bot after setting OWNER_ID or use /add CHAT_ID.
+
 ```text
 /on -1001234567890
 /welcome -1001234567890 Welcome to our channel!
 /invite -1001234567890
 ```
-4. Open the generated join-request link with another account that isn't a member. Confirm auto approval, then send `/stats`.
 
-Use `/off CHAT_ID` to pause. Pending requests are not automatically processed retroactively. Welcome delivery is best effort; a failed welcome does not block approval.
+Replace the example ID with your actual ID. Open the generated join-request invite link with a different non-member account and test. /stats shows recorded approvals, /off CHAT_ID pauses approval. Welcome messages are best effort and may fail without blocking approval. Old pending requests are not automatically processed.
 
-## Commands
+## MongoDB (optional)
+
+Keep MONGODB_URI empty for the one-file browser setup. D1 is still required for bot settings and statistics. MongoDB individual user storage needs the bundled driver and additional deployment steps in [advanced/README.md](advanced/README.md); a raw MongoDB URL cannot work by itself with the dependency-free dashboard editor. This advanced integration is not yet live-tested.
+
+## Commands and troubleshooting
+
+
 | Command | Purpose |
 |---|---|
 | `/start` | Main menu |
@@ -99,25 +83,27 @@ Use `/off CHAT_ID` to pause. Pending requests are not automatically processed re
 Management commands are owner-only and must be sent privately to the bot. Lists show up to 30 chats; additional chats can still be managed by ID. The welcome message is best effort and may fail if the user cannot be contacted. A welcome failure does not stop approval. Counts may be incomplete if a network or database failure occurs after Telegram approves a request. Replayed successfully recorded updates are skipped; a failed attempt may repeat a welcome on retry.
 
 
-## Optional MongoDB
+- /delete_me removes your own optional MongoDB user record if storage is enabled.
+- No reply? Check token, DB binding, production URL and /setup.
+- Settings missing? Check OWNER_ID.
+- Approval not working? Check /on, Invite Users admin permission and join-request links.
+- No welcome? Telegram temporary private contact is limited; delivery is not guaranteed.
 
-Basic setup does **not** need MongoDB. Leave it empty and the bot still approves join requests. D1 stores chat settings and approval statistics. Optional individual /start user storage requires the bundled Worker and extra deployment steps described in [advanced/README.md](advanced/README.md). A MongoDB URL alone will not work in the browser-paste Worker. Do not enter it unless following the advanced guide.
+## हिंदी में आसान तरीका
 
-## Security & troubleshooting
+1. GitHub पर worker.js खोलकर पूरा code copy करें। ZIP डाउनलोड करना जरूरी नहीं।
+2. मोबाइल Chrome में Cloudflare खोलें, जरूरत हो तो Desktop site ON करें। Workers & Pages → Hello World → Deploy → Edit code.
+3. पुराना code हटाकर अपना code paste करें। ऊपर सिर्फ BOT_TOKEN और OWNER_ID भरें; MongoDB खाली रखें। Credentials को public GitHub पर कभी न डालें। बेहतर सुरक्षा के लिए token को Cloudflare Secret में रखें।
+4. Free D1 database बनाकर DB नाम से binding जोड़ें।
+5. Worker की production URL के अंत में /setup लगाएं। अपने bot का token डालकर Connect webhook दबाएं। यह page token से setup password browser में बनाता है।
+6. Telegram में /id भेजकर अपना ID लें, अगर पहले नहीं भरा था। OWNER_ID update करके Deploy करें। /start भेजें।
+7. Channel में bot को admin बनाएं, Invite Users permission दें। /chats से ID लेकर /on CHAT_ID और /invite CHAT_ID भेजें।
+8. दूसरे account से join request भेजकर test करें।
 
-Never upload a filled configuration, token, setup password or MongoDB URI to GitHub. Use Cloudflare Secrets. If a token leaks, revoke it in BotFather. If the token or webhook secret changes, rerun /setup. Stop any previous polling/webhook instance for the same bot before setup.
+केवल worker.js को Cloudflare editor में paste करना है। README और advanced folder को upload न करें। Static files upload विकल्प न चुनें।
 
-- No reply? Check BOT_CONFIG, DB binding, production URL and successful /setup.
-- No settings? Check OWNER_ID, save/deploy, and send /start again.
-- No approval? Check /on, admin permission and join-request invite link.
-- No welcome? Telegram's temporary private contact is limited; delivery is not guaranteed.
-- D1 stores chat IDs/titles, settings, update IDs and approval timestamps. Recorded approval counts may be incomplete if an API success is followed by a network/database failure. /remove retains historical statistics.
+## Free limits and license
 
-## Free hosting
-The Worker responds to requests even when your computer is off, within Cloudflare Free plan limits. No guaranteed uptime or unlimited usage. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).
+Cloudflare responds on demand even when your phone or computer is off, subject to [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 limits](https://developers.cloudflare.com/d1/platform/pricing/). No uptime guarantee. D1 stores chat configuration, update IDs and approval timestamps; approval statistics may be incomplete after failures. /remove retains historical counts.
 
-## English quick guide
-Download and extract ZIP → create bot with BotFather → deploy Hello World Worker → paste worker.js → bind D1 as DB → open 01-OPEN-SETUP.html → generate BOT_CONFIG → save as a Secret → open Worker URL /setup and enter setup password → configure Owner ID if needed → add bot as admin → /chats, /on CHAT_ID, /invite CHAT_ID → test.
-
-## License and support
-MIT — [LICENSE](LICENSE). Independent project, not affiliated with Telegram or Cloudflare. Subscribe to Dev Kaushal if you find the project useful (optional). Live deployment must be verified on your own instance. The dedicated tutorial link will be updated when published.
+MIT — [LICENSE](LICENSE). Independent project. Subscribe to Dev Kaushal if useful; not required. The dedicated tutorial link will be added when published.
