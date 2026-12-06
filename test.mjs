@@ -39,3 +39,14 @@ test('setup, owner permissions, approval, duplicate, welcome and pause',async()=
     await update({my_chat_member:{chat:{id:-100123,type:'channel'},new_chat_member:{status:'left'}}});assert.equal(sql.prepare('SELECT enabled FROM chats').get().enabled,0);
   }finally{globalThis.fetch=realFetch;sql.close();}
 });
+
+test('minimal configuration derives secrets and rejects unbundled MongoDB',async()=>{
+  const token='123456:mock_token_abcdefghijklmnopqrstuvwxyz';
+  const hash=async(label)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('auto-approval-v1.2:'+label+':'+token))),x=>x.toString(16).padStart(2,'0')).join('');
+  const body=JSON.stringify({BOT_TOKEN:token,OWNER_ID:'42',MONGODB_URI:''});
+  const request=(secret)=>new Request('https://example.workers.dev/webhook',{method:'POST',body:'{}',headers:{'X-Telegram-Bot-Api-Secret-Token':secret}});
+  assert.equal((await worker.fetch(request(await hash('setup')),{BOT_CONFIG:body,DB:{}})).status,403);
+  assert.equal((await worker.fetch(request(await hash('webhook')),{BOT_CONFIG:body,DB:{}})).status,200);
+  const mongo=JSON.stringify({BOT_TOKEN:token,OWNER_ID:'42',MONGODB_URI:'mongodb+srv://example.invalid'});
+  assert.equal((await worker.fetch(request(await hash('webhook')),{BOT_CONFIG:mongo,DB:{}})).status,503);
+});
