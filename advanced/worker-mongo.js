@@ -1,5 +1,5 @@
 import { MongoClient } from 'mongodb';
-import worker from './worker.js';
+import worker from '../worker.js';
 
 // Optional bundled entry; default browser-paste worker.js needs no packages.
 // Keep the URI only in BOT_CONFIG Secret. Require TLS.

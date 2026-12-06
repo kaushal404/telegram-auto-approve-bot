@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import worker from './worker.js';
+import worker from '../worker.js';
 test('setup, owner permissions, approval, duplicate, welcome and pause',async()=>{
   const sql=new DatabaseSync(':memory:');
   const DB={prepare(query){const s=sql.prepare(query);return {bind(...p){return {run:async()=>s.run(...p),first:async()=>s.get(...p)||null,all:async()=>({results:s.all(...p)})}},run:async()=>s.run(),first:async()=>s.get()||null,all:async()=>({results:s.all()})}}};
