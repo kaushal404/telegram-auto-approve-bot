@@ -4,7 +4,7 @@
 
 Automatically approve Telegram join requests, welcome members and manage multiple channels. Free Cloudflare hosting within usage limits. No terminal, GitHub account or local files needed for the basic setup.
 
-[Copy worker.js](https://github.com/kaushal404/telegram-auto-approve-bot/blob/main/worker.js) · [Download ZIP (optional)](https://github.com/kaushal404/telegram-auto-approve-bot/archive/refs/heads/main.zip) · [YouTube tutorial (Hindi)](https://youtu.be/10kOrnQQ-7w)
+[Copy worker.js](https://github.com/kaushal404/telegram-auto-approve-bot/blob/main/worker.js) · [Download ZIP (optional)](https://github.com/kaushal404/telegram-auto-approve-bot/archive/refs/heads/main.zip) · [YouTube tutorial (Hindi)](https://youtu.be/B5THWxULHXw)
 
 ## Mobile setup — only ONE code file
 
@@ -106,4 +106,4 @@ Management commands are owner-only and must be sent privately to the bot. Lists 
 
 Cloudflare responds on demand even when your phone or computer is off, subject to [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 limits](https://developers.cloudflare.com/d1/platform/pricing/). No uptime guarantee. D1 stores chat configuration, update IDs and approval timestamps; approval statistics may be incomplete after failures. /remove retains historical counts.
 
-MIT — [LICENSE](LICENSE). Independent project. Subscribe to Dev Kaushal if useful; not required. Watch the [dedicated Hindi setup tutorial](https://youtu.be/10kOrnQQ-7w).
+MIT — [LICENSE](LICENSE). Independent project. Subscribe to Dev Kaushal if useful; not required. Watch the [dedicated Hindi setup tutorial](https://youtu.be/B5THWxULHXw).
