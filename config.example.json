@@ -1,11 +1,5 @@
 {
   "BOT_TOKEN": "REPLACE_WITH_BOTFATHER_TOKEN",
   "OWNER_ID": "",
-  "SETUP_SECRET": "REPLACE_WITH_RANDOM_SECRET_32_CHARS_OR_MORE",
-  "WEBHOOK_SECRET": "REPLACE_WITH_DIFFERENT_RANDOM_SECRET_32_CHARS",
-  "BOT_NAME": "Auto Approval Bot",
-  "START_MESSAGE": "Automatically approve join requests and welcome new members.",
-  "DEFAULT_WELCOME_MESSAGE": "Welcome! Your join request is being processed.",
-  "SOURCE_URL": "https://github.com/kaushal404/telegram-auto-approve-bot",
-  "TUTORIAL_URL": "https://youtu.be/acbHmJb6RM4"
+  "MONGODB_URI": ""
 }
