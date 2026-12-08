@@ -15,6 +15,19 @@ const CONFIG = {
 // ================= END OF SETTINGS ==========================
 // Do not edit the code below.
 
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#
+#   █▀▄ █▀▀ █ █    █▄▀ ▄▀█ █ █ █▀ █▄█ ▄▀█ █
+#   █▄▀ ██▄ ▀▄▀    █ █ █▀█ █▄█ ▄█ █ █ █▀█ █▄▄
+#
+#               D E V   K A U S H A L
+#
+#   Developer  : Kaushal Chauhan
+#   GitHub     : https://github.com/kaushal404
+#   Website    : https://autoforwarder.in/
+#
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, welcome TEXT NOT NULL DEFAULT 'Welcome! Your join request is being processed.', updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS approvals (update_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, approved_at INTEGER NOT NULL)`,
